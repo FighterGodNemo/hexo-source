@@ -1,17 +1,13 @@
 ---
 created: 2026-11-23T21:38
-updated: 2026-11-30T14:38
+updated: 2026-11-30T14:43
 ---
-# Misc 1
+# 杂项签到
 
-## 杂项签到
-
-### 1
-
-**加群找客服要萌新工具包**
-
-[https://jq.qq.com/?_wv=1027&k=rOosWsi6](https://jq.qq.com/?_wv=1027&k=rOosWsi6)
-![](Misc/file-20261123213909806.png)
+```
+加群找客服要萌新工具包
+https://jq.qq.com/?_wv=1027&k=rOosWsi6](https://jq.qq.com/?_wv=1027&k=rOosWsi6
+```
 
 ![](Misc/file-20261123213946970.png)
 法一：直接扔进随波逐流，直接解出伪加密
@@ -40,4 +36,7 @@ tip：50 4B 05 06 是目录结束记录（EOCD）
 
 # Misc2
 
-![](Misc/file-20261130143807510.png)
+```
+偶然发现我竟然还有个软盘，勾起了我的回忆
+```
+
