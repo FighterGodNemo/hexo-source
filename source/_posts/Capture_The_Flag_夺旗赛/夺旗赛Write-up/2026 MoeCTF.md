@@ -2,6 +2,7 @@
 created: 2026-11-24T18:59
 updated: 2026-11-24T20:24
 title: 2026 MoeCTF
+permalink: '/2026/11/24/Capture_The_Flag_夺旗赛/夺旗赛Write-up/2026 MoeCTF/'
 ---
 # 从此开始
 

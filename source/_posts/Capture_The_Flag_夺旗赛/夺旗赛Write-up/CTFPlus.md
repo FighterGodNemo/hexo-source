@@ -1,5 +1,6 @@
 ---
 created: 2026-11-18T10:55
+permalink: '/2026/11/18/Capture_The_Flag_夺旗赛/夺旗赛Write-up/CTFPlus/'
 updated: 2026-11-18T11:03
 ---
 # Web
