@@ -1,7 +1,7 @@
 ---
 created: 2026-11-23T21:38
-permalink: '/2026/11/23/Capture_The_Flag_夺旗赛/夺旗赛Write-up/CTFshow/Misc/'
-updated: 2026-11-30T15:12
+permalink: /2026/11/23/Capture_The_Flag_夺旗赛/夺旗赛Write-up/CTFshow/Misc/
+updated: 2026-12-02T08:21
 ---
 # 杂项签到
 
