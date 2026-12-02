@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29T09:00
-updated: 2026-11-29T10:35
+updated: 2026-12-02T09:34
 title: 上海公安学院第四届学生实战应用能力大赛网络攻防竞赛初赛 WriteUp
 permalink: /2026/11/29/Capture_The_Flag_夺旗赛/上海公安学院第四届网络攻防竞赛初赛/
 categories:
