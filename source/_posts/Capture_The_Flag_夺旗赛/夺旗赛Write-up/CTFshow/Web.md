@@ -12,7 +12,7 @@ tags:
   - WriteUp
   - CTFshow
   - Web
-updated: 2026-12-02T09:45
+updated: 2026-12-02T10:13
 ---
 # Web 1
 
@@ -41,6 +41,7 @@ base64解码
 
 在用户名处注入sql语句，密码随意
 
+![](Web/file-20261202101341130.png)
 ## 1.查当前数据库名称
 
 ```
