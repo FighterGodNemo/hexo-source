@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10T14:20
-updated: 2026-12-10T14:51
+updated: 2026-12-10T14:52
 title: 上海公安学院第四届学生实战应用能力大赛网络攻防竞赛决赛 WriteUp
 permalink: /2026/12/10/Capture_The_Flag_夺旗赛/上海公安学院第四届网络攻防竞赛决赛/
 categories:
@@ -707,6 +707,15 @@ flag{sunlogin_5.18.0-kali5-arm64}
 - 响应体常是 gzip，XOR 后按魔数 `1f 8b` 判断是否解压。
 - 任务一的答案是 `curl .../sunlogin` 里的**文件名**，不是 webshell 工具名「哥斯拉」，也不是 `b.php` 这种 shell 文件名。
 - 版本号只取 `5.18.0-kali5-arm64`，不要把 `#1 SMP Debian 5.18.5-1kali6` 一起塞进去。
+
+## reverse
+
+
+
+
+
+
+
 
 ## 未解题目与线索
 
