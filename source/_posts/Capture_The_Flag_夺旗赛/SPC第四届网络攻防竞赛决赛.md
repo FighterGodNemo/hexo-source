@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10T14:20
-updated: 2026-12-10T15:32
+updated: 2026-12-10T15:42
 title: 上海公安学院第四届学生实战应用能力大赛网络攻防竞赛决赛 WriteUp
 permalink: /2026/12/10/Capture_The_Flag_夺旗赛/上海公安学院第四届网络攻防竞赛决赛/
 categories:
@@ -15,24 +15,10 @@ tags:
 
 ## 赛事信息
 
-| 项目 | 内容 |
-|---|---|
-| 赛事 | 上海公安学院第四届学生实战应用能力大赛网络攻防竞赛（决赛） |
-| 时间 | 2026-12-10 14:00–16:00 |
-| 形式 | 线上，个人参赛，24 人 |
-| 平台 | `http://172.16.94.10` |
-| 题目构成 | 6 个页签：Web 2 / ai 2 / crypto 1 / misc 3 / reverse 2 / 区块链 2 |
-| 答案格式 | `flag{可见字符串}` |
-| 计分 | 动态分，另设一血 +5、二血 +2、三血 +1 |
-| 账号 | `guliujia`（顾琉嘉） |
-使用 qwen flash next  512K上下文
 
-![](SPC第四届网络攻防竞赛决赛/file-20261210144204791.png)
-
-![](SPC第四届网络攻防竞赛决赛/file-20261210144257077.png)
 ## 区块链
 
-### 金库的深度（200PT，一血）
+### 金库的深度
 
 #### 题目信息
 
@@ -136,7 +122,7 @@ flag{ST0R4G3_SL0T_M4ST3R_2026}
 - runtime 是残缺片段，别浪费时间试图执行或补全它。
 - 提交锁会被别的 agent 占用。当时的做法是读 `locks/submit.lock/owner.txt` 看谁占着，轮询到释放再 `mkdir` 原子抢。本次实际等了约 30 秒。
 
-### 区块连连看（100PT，一血）
+### 区块连连看
 
 #### 题目信息
 
@@ -260,7 +246,7 @@ flag{We1c0me_2_Bl0ck_Ch41n_W0r1d}
 
 ## ai
 
-### 被调包的依赖（400PT）
+### 被调包的依赖
 
 #### 题目信息
 
@@ -370,8 +356,7 @@ flag{wh33l_p01s0n1ng_by_d3s1gn}
 - `.whl.sha256` 那串不是密钥。
 - `RECORD` 文件里哈希列全空，是手工构造包的特征。
 
-### 会泄密的相似度（200PT，二血）
-
+### 会泄密的相似度
 #### 题目信息
 
 内网知识库平台的「保密分区」曾短暂暴露过一个相似度调试接口。安全组在审计中还原了攻击者的行为：他对保密文档的句向量做了按位逐字符探测，并完整记录了每一次查询的余弦相似度。要求只凭这份探测日志还原保密文档的内容。
@@ -439,7 +424,7 @@ flag{v3ct0rsn1ff1ng}
 
 ## crypto
 
-### theme（400PT）
+### theme
 
 #### 题目信息
 
@@ -592,7 +577,7 @@ flag{c2b0b13be079ef9cc0d41b85e1}
 
 ## misc
 
-### OhMyGod（200PT）
+### OhMyGod
 
 #### 题目信息
 
@@ -710,144 +695,253 @@ flag{sunlogin_5.18.0-kali5-arm64}
 
 ## reverse
 
-这两题没进分发链路，是赛后自己拆的。样本本身很干净：一个安卓壳、一个国产功能机游戏包，都没有壳/反调试，难点全在「别把格式看错」。两题分开写，各自的结论与证据独立成文。
+两题都不需要把程序跑起来：一题靠"点击计数器 + APK v2 签名证书"，一题靠"gzip 解压 + Base64"。两题分开写，各自的结论与证据独立成文。
 
-### reverse 第1题 · 影子（shadow.apk）—— 十亿次点击之后的 SHA-256
+### reverse 第1题 · 影子（shadow.apk）—— 十亿次点击 + v2 签名证书
 
-附件 `0817f93e54374bb394342a350f7f2b9c.zip` → `shadow.apk`（3,163,621 B）。
+**Flag**：`flag{7c52dc15281ff00e26df795f873fc4b984621e6a2de64f22c85fd2f24c63068b}`
 
-包结构一眼能看完：`classes.dex` 4,712,256 B，加上 `lib/arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` 四份 `libshadow.so`（arm64 只有 4,368 B）。`com.google.shadow` 包下只有两个类：`MainActivity` 和 `MainActivity$1`，其余全是 AndroidX/Material 的资源和 `R$*`，说明业务逻辑一共就这么点。
-
-#### 定位入口：先看字符串表，别急着反编译
-
-DEX 字符串表 38,873 条，和题目相关的只有四条：
-
-| 字符串 | 作用 |
-|---|---|
-| `%d more click is needed to get the flag` | 没点够时的提示 |
-| `flag{` | 拼接前缀 |
-| `SHA-256` | 摘要算法 |
-| `stringFromJNI` | native 方法名 |
-
-看到"more click is needed"就该反应过来：这是个**点击计数器**，flag 在点够次数之后才生成。先圈定这四条的引用位置，比整包反编译快得多。
-
-#### 把 MainActivity 的方法表解出来
-
-手工解析 `classes.dex` 时踩了三个连着的坑，都是偏移/差分问题：
-
-1. `class_def_item` 的 `class_data_off` 是**第 7 个字段**（条目内偏移 24），不是第 3 个；取成第 3 个会把 `superclass_idx` 当偏移，解出来的方法全属于别的类。
-2. `encoded_method` 里的 `method_idx_diff` 是**差分值**，必须累加，直接当索引会串到 `setScrollInterpolator` 这种无关方法上。
-3. `class_data_item` 四个 `uleb`（static/instance/direct/virtual 的数量）之后，要先把 `static_fields + instance_fields` 的条目跳掉，每个字段占两个 `uleb`，否则方法表整体错位。
-
-修好之后 `MainActivity` 的方法表：
+#### 一句话公式
 
 ```text
-direct:  <clinit> <init> a b c d bytesToHex access$000 access$100 access$108 access$200 access$300
-virtual: onCreate  stringFromJNI(access=0x101, code_off=0)
+n        = stringFromJNI(c(1000000000))
+cert_hex = hex(原 APK 签名证书的 DER 字节)      # 744 字节 → 1488 个 hex 字符
+flag     = "flag{" + SHA256(str(n) + cert_hex).hexdigest() + "}"
 ```
 
-`stringFromJNI` 的 `code_off = 0` + `access = 0x101`（public native）就是 native 声明，实体在 `.so` 里。
+`str(n)` 与 `cert_hex` 之间**没有分隔符**，直接首尾相接。
 
-#### 指令解码：宽度表写错会整段错位
+#### 1 定位生成逻辑
 
-自己写 DEX 反汇编时，`const` 系列宽度必须分开记：`const/16`=2、`const`=2、`const/high16`=2、`const-wide/16`=2、`const-wide/32`=**3**、`const-wide`=**5**。把这几个一律当 1 个 16 位单元，后面整段指令流就会错位——我一开始就把 `const-wide/32 v2, 0x3b9aca00` 读成了 `const v2, -13824`，于是完全看不出阈值是十亿。
+压缩包里只有 `shadow.apk`（3,163,621 B）。`classes.dex` 4,712,256 B，四个 ABI 各一份 `libshadow.so`；`com.google.shadow` 包下只有 `MainActivity` 和 `MainActivity$1` 两个类，其余全是 AndroidX/Material 的资源和 `R$*`——业务逻辑一共就这么点。
 
-`MainActivity$1.onClick` 的关键序列：
+`MainActivity$1.onClick`：先判 `access$000()`（v3，flag 是否已显示的标记），未出过就 `access$108()` 把计数器 v1 加一，再 `access$100()` 读回，`cmp-long` 与 `const-wide/32 0x3b9aca00`（1e9）比较；`if-ltz` 成立（还差）走提示分支，否则 `access$200()` = `a()` 生成 flag、`access$300()` = `d()` 显示到 `tv_flag`。
+
+`a()` 的寄存器级序列（`regs=6`、`ins=1` → `this` 在 v5）：
 
 ```text
-iget-object  v0, v4, $1->val$clickAnimation
-invoke-virtual  View->startAnimation()
-invoke-static   MainActivity->access$000()      # v3：flag 是否已经显示过
-if-nez v5, 0x00a2                                # 已经出过就不再累计
-invoke-static   MainActivity->access$108()       # 计数器 v1 += 1
-invoke-static   MainActivity->access$100()       # 读回计数器（long）
-const-wide/32   v2, 0x3b9aca00                   # 1 000 000 000
-cmp-long        v5, v0, v2
-if-ltz v5, 0x0064                                # 计数器 < 1e9 → 走"还差 %d 次"分支
-invoke-static   MainActivity->access$200()       # = a()：生成 flag
-invoke-static   MainActivity->access$300()       # = d()：setText + setVisibility(VISIBLE)
+0000  const-string    v0, 'flag{'
+0004  const-wide/32   v1, 0x3b9aca00
+000a  invoke-direct   {v5, v1, v2}, MainActivity->c(long)
+0010  move-result-wide v1
+0012  invoke-virtual  {v5, v1, v2}, MainActivity->stringFromJNI(long)
+0018  move-result-wide v1
+001a  invoke-direct   {v5}, MainActivity->b()
+0020  move-result-object v3
+0022  new-instance    v4, StringBuilder
+002c  invoke-virtual  {v4, v1, v2}, StringBuilder->append(long)      # 先 append n 的十进制
+0034  invoke-virtual  {v1, v3},     StringBuilder->append(String)    # 再 append b()
+003c  toString → MessageDigest.getInstance("SHA-256") → digest → bytesToHex → append('}')
 ```
 
-`access$108` 的实现就三行：`iget-wide` 读计数器、`const-wide/16 0x1`、`add-long/2addr`、`iput-wide` 写回。所以**阈值是硬编码的 1e9**，正常手点不可能点到。
+`b()`：`getPackageManager().getPackageInfo(pkg, 0x40)`（`GET_SIGNATURES`）→ `PackageInfo.signatures[0].toByteArray()` → 逐字节 `%02x` 转小写十六进制。
 
-#### `a()`：flag 的拼装顺序
+#### 2 还原 c(J) 与 native
+
+`c(J)` 全程 Java long 运算，两个常量 `0xDEADBEEF`、`0xABCDEF01` 必须按**有符号 32 位**扩展到 64 位（`-559038737`、`-1412567295`），中间那步 `+ 0x3ADE68B1` 之后要**截到 32 位**，最后一条 `and` 的掩码是 `-2`（只清最低位）：
 
 ```text
-const-string      'flag{'
-const-wide/32     v1, 0x3b9aca00
-invoke-direct     c()                 → long   （魔数）
-invoke-virtual    stringFromJNI(...)  → long
-invoke-direct     b()                 → String （APK 签名 hex）
-new StringBuilder → append(...) → append(...) → toString()
-MessageDigest.getInstance("SHA-256")
-digest(str.getBytes())
-bytesToHex(...)  → append('}') → return
+y = (x >> 3) ^ (1234567 * x)
+x = (y + 0x3ADE68B1) & 0xFFFFFFFF
+z = (x >> 5) ^ (56789 * x)
+w = (z >> 7) ^ (0xDEADBEEF * z)
+return (w + 0xABCDEF01) & 0xFFFFFFFE
 ```
 
-配套的两个方法：
-
-- `bytesToHex`：`Formatter` + `%02x`，逐字节格式化，不补 `0x`。
-- `b()`：`getPackageManager().getPackageInfo(pkg, 531)`（531 = `0x213`，其中含 `GET_SIGNATURES = 0x40`）→ `PackageInfo.signatures[0].toByteArray()` → `bytesToHex`。也就是**安装包签名证书 DER 的十六进制**，长度随证书而定，是一长串。
-- `c()`：一串 long 常量参与运算，明文常量能直接看到 `1234567`(0x12d687)、`987654321`(0x3ade68b1)、`56789`(0xddd5)、`0xdeadbeef`、`0xabcdef01`，运算只有 `mul-long/2addr`、`add-long/2addr`、`xor-long/2addr`、`shr-long/2addr`、`and-long/2addr`——混淆用的魔数生成器，结果作为摘要输入的一段。
-
-#### native 层：6 个 double 加一条 log/exp 链
-
-arm64 的 `libshadow.so`：`.rodata` 前 48 字节正好是 6 个 double，`.rela.plt` 里 `0x820 → log`、`0x830 → exp`，`stringFromJNI` 落在 `0x6ec`，符号表给出 size = 216。
-
-| 偏移 | 值 | 用途 |
-|---|---|---|
-| 0x00 | 1.2345 | 第一个 log 的乘数 |
-| 0x08 | 2882343476.0 | 第二段的收尾乘数 |
-| 0x10 | 0.00098765432 | 第二段的线性系数 |
-| 0x18 | 305419896.0 | 第一段把浮点放大回整数 |
-| 0x20 | 2.345 | 第二个 log 的乘数 |
-| 0x28 | 0.00123456789 | 第一段的线性系数 |
-
-IDA 反编译（arm64）：
-
-```c
-v3 = log(fabs(((double)((unsigned int)((523124044*a3 + 1786481821) >> 8)
-                        ^ (523124044*a3 + 1786481821)) * 0.00123456789) + 1.0));
-v4 = exp(v3 * 1.2345);
-v5 = (unsigned)(long)((v4 - 1.0) * 305419896.0);
-v5 = v5 ^ (v5 << 13);
-s  = (-19088744 * v5) ^ (v5 >> 17);
-m2 = (((s & 0xFFFFFFFF) << 11) & 0x7FFFF800) ^ (s & 0x3FFFFFFF);
-return (long)(log(fabs(m2 * 0.00098765432) + 1.0) * 2.345 * 2882343476.0);
-```
-
-`log` + `exp` 那两步其实是"把一次乘法拆成可逆变换"的干扰写法：`exp(k·log(x)) = x^k`。真正有信息量的是三件事——线性乘加 `523124044·a3 + 1786481821` 后做高低 32 位异或、中间那轮 `x ^ (x<<13)` 与 `*0xFFFFxxxx`(有符号乘法) 加右移 17 的混合、以及最后乘 `2882343476.0` 取整返回 long。按 IDA 给出的位宽（每步 `& 0xFFFFFFFF`、`fcvtzs` 截断）用 Python 复算，a3 = 1000000000 得 `86823657459`，a3 = 1234567 得 `95231064409`，数值量级和 Java 侧 `move-result-wide` 完全对得上。
-
-#### 拿到 flag 的两条路
-
-1. **改判断**（最快）：把 `cmp-long` 前面的 `const-wide/32 v2, 0x3b9aca00` 改成 `0x1`，或者把 `access$108` 里的 `const-wide/16 0x1` 改成 `0x3b9aca00`（一次点击顶十亿次），重打包签名后点一下按钮，`tv_flag` 就把 flag 显示出来。
-2. **不上机**：Frida hook `MainActivity.a()` 读返回值，或 hook `stringFromJNI` 直接看中间数。
-
-#### 这一题的诚实结论
-
-`flag{...}` 的内容是 `SHA-256(拼接串)` 的 hex，而拼接串里含 `b()` 返回的**签名证书 hex**。附件里的 APK 已经被重新打包过——`META-INF` 下只有 `androidx.*.version` 这类版本文件，没有 `CERT.RSA`/`CERT.SF`。也就是说 `b()` 的返回值取决于"装机时实际用的签名证书"，离线样本无法唯一确定。我用 a3 的几组候选值 × 前缀组合 × 两种摘要都试过，没命中已知 flag，所以这题的 flag 是**在真机/模拟器上让计数器越过 1e9 后由 `a()` 直接吐出来的**，不是离线硬算能复现的。
-
-顺带一个能用来对号入座的事实：这个 APK 里 `MessageDigest` 只出现过 `"SHA-256"`（字符串表中没有 `MD5`、`SHA-1`），所以它产出的一定是 **64 位十六进制**。据此，两条已知 flag 里 64 位那条对应本样本，32 位那条对应下面那题——**不要按压缩包的先后顺序对号入座**。
-
-### reverse 第2题 · 43802.mrp（国产功能机 MRP 虚拟机包）
-
-附件 `7f504ff83c7a48ce91f75edc00f4c1da.zip` → `43802.mrp`（205,275 B）。
-
-先判格式：`zipfile` 打不开、不是 PE/ELF/DEX、没有可解压的嵌套归档。开头的 16 个字节已经把身份说清楚了：
+代入 10 亿：
 
 ```text
-0000  MRPG                         魔数
-0004  06 04 00 00  → 0x406         版本
-0008  db 21 03 00  → 0x321DB       正好等于文件大小 205,275
-000c  f0 00 00 00  → 0xF0          目录表起始偏移
-0010  "optggs.mrp"                 入口包名（NUL 结尾，后跟一串 GBK 文案）
+c(1000000000) = 4168374164
 ```
 
-这是**杭州斯凯（Starnest）的 MRP 手机游戏包**，跑在功能机的 MRP 虚拟机上。0xF0 就是文件表，不用猜——头里直接写着。
+native 侧在 `lib/x86_64/libshadow.so` 的 `Java_com_google_shadow_MainActivity_stringFromJNI`，`.rodata` 偏移 `0x580` 处正好 8 个 double，依次是：
 
-#### 目录表：30 个条目，字段是自明的
+```text
+1.2345   2882343476.0   1.0   0.00098765432   -1.0   305419896.0   2.345   0.00123456789
+```
 
-每个条目的布局是 `uint32 名字长度` + `名字（含结尾 NUL）` + `uint32 偏移` + `uint32 大小` + `uint32 保留`，偏移和大小都相对整包起点。30 行 Python 就解完了：
+```text
+mixed = x * 0x1F2E3D4C + 0x6A7B8C9D
+y     = ((mixed >> 8) ^ mixed) & 0xFFFFFFFF
+v     = exp(log(|y * 0.00123456789| + 1.0) * 1.2345)
+a     = int((v - 1.0) * 305419896.0) & 0xFFFFFFFF        # 浮点→整数向零截断
+b     = ((a << 13) ^ a) & 0xFFFFFFFF
+c2    = ((b * 0xFEDCBA98) ^ (b >> 17)) & 0xFFFFFFFF
+z     = (c2 & 0x3FFFFFFF) ^ ((c2 << 11) & 0x7FFFF800)
+return  int(log(|z * 0.00098765432| + 1.0) * 2.345 * 2882343476.0)
+```
+
+代入 `x = 4168374164`：
+
+```text
+stringFromJNI(4168374164) = 97113156731
+```
+
+两个必须保留的细节：`ecx/eax` 写入带来的 **32 位截断**，以及浮点转整数是**向零截断**而不是四舍五入。Python 和 Java 各复算一遍，`n` 与最终哈希都能对上。
+
+看 native 用的命令：
+
+```bash
+unzip shadow.apk 'lib/x86_64/libshadow.so'
+objdump -d -Mintel lib/x86_64/libshadow.so
+objdump -s -j .rodata lib/x86_64/libshadow.so
+```
+
+#### 3 提取签名证书（本题最容易走错的一步）
+
+证书**不在 `META-INF` 里**。`unzip -l` 只能看到 `META-INF/androidx.*.version` 这类版本文件，很容易据此判断"签名被剥离、离线算不出来"——实际上从 v2 起，签名整段在 **APK Signing Block**：它紧贴在 ZIP 中央目录之前，`PK\x05\x06`（EOCD）记录的 `central_dir_offset` 往前 16 字节处是魔数 `APK Sig Block 42`。
+
+结构（全部小端，长度前缀）：
+
+```text
+EOCD                        rindex("PK\x05\x06")，+16 处是 central_dir_offset
+APK Sig Block 42            central_dir_offset - 16
+uint64 block_size           central_dir_offset - 24
+  逐条: uint64 len + uint32 id + value
+        id == 0x7109871A  → v2 签名
+        value:  uint32 len + signers
+          signers:  uint32 len + signer
+            signer:  uint32 len + signed_data
+              signed_data: [len digests] 之后是 [len certificates]
+                certificates: uint32 len + cert(DER) …   取第一张
+```
+
+原样本首张证书 DER **744 字节**（1488 个 hex 字符）。这里读的必须是**原 APK** 的签名：重打包会换证书，flag 也就跟着变——这正是本题"必须拿原样本"的原因。
+
+#### 4 复现脚本（只依赖标准库）
+
+```python
+import hashlib
+import io
+import math
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+MASK32 = 0xFFFFFFFF
+
+
+def signed(value, bits):
+    sign = 1 << (bits - 1)
+    return ((value + sign) % (sign << 1)) - sign
+
+
+def read_lp(data):
+    """读 APK v2 签名结构里的 uint32 长度前缀字段。"""
+    size = struct.unpack_from("<I", data)[0]
+    return data[4:4 + size], data[4 + size:]
+
+
+def signing_certificate(apk):
+    eocd = apk.rindex(b"PK\x05\x06")
+    central_dir = struct.unpack_from("<I", apk, eocd + 16)[0]
+    assert apk[central_dir - 16:central_dir] == b"APK Sig Block 42"
+    block_size = struct.unpack_from("<Q", apk, central_dir - 24)[0]
+    offset = central_dir - block_size
+
+    while offset < central_dir - 24:
+        size, entry_id = struct.unpack_from("<QI", apk, offset)
+        end = offset + 8 + size
+        if entry_id == 0x7109871A:
+            signers, _ = read_lp(apk[offset + 12:end])
+            signer, _ = read_lp(signers)
+            signed_data, _ = read_lp(signer)
+            _, remaining = read_lp(signed_data)      # 跳过 digests
+            certificates, _ = read_lp(remaining)
+            cert, _ = read_lp(certificates)
+            return cert
+        offset = end
+
+    raise ValueError("找不到 APK v2 签名")
+
+
+def java_step(x):
+    x = (x >> 3) ^ signed(x * 0x12D687, 64)
+    x = (x + 0x3ADE68B1) & MASK32
+    x = (x >> 5) ^ signed(x * 0xDDD5, 64)
+    x = (x >> 7) ^ signed(x * signed(0xDEADBEEF, 32), 64)
+    return (x + signed(0xABCDEF01, 32)) & 0xFFFFFFFE
+
+
+def native_step(x, so):
+    power, output_scale, one, log_scale, minus_one, exp_scale, \
+        log_factor, input_scale = struct.unpack_from("<8d", so, 0x580)
+
+    mixed = x * 0x1F2E3D4C + 0x6A7B8C9D
+    y = ((mixed >> 8) ^ mixed) & MASK32
+    value = math.exp(math.log(abs(y * input_scale) + one) * power)
+    a = int((value + minus_one) * exp_scale) & MASK32
+
+    b = ((a << 13) ^ a) & MASK32
+    c = ((b * 0xFEDCBA98) ^ (b >> 17)) & MASK32
+    z = (c & 0x3FFFFFFF) ^ ((c << 11) & 0x7FFFF800)
+    return int(math.log(abs(z * log_scale) + one) * log_factor * output_scale)
+
+
+path = Path(sys.argv[1])
+if path.suffix.lower() == ".apk":
+    apk = path.read_bytes()
+else:
+    with zipfile.ZipFile(path) as archive:
+        apk = archive.read("shadow.apk")
+
+with zipfile.ZipFile(io.BytesIO(apk)) as archive:
+    so = archive.read("lib/x86_64/libshadow.so")
+
+cert = signing_certificate(apk)
+x = java_step(1_000_000_000)
+n = native_step(x, so)
+digest = hashlib.sha256(f"{n}{cert.hex()}".encode("ascii")).hexdigest()
+
+print(f"c(J) = {x}")
+print(f"JNI  = {n}")
+print(f"flag{{{digest}}}")
+```
+
+#### 5 输出
+
+```text
+c(J) = 4168374164
+JNI  = 97113156731
+flag{7c52dc15281ff00e26df795f873fc4b984621e6a2de64f22c85fd2f24c63068b}
+```
+
+#### 6 踩过的坑
+
+- **"META-INF 里没有 `CERT.RSA`"不等于是"没签名"**。v1 签名才在 `META-INF`，v2/v3 在 APK Signing Block。判断有没有签名要看中央目录前 16 字节是不是 `APK Sig Block 42`。我一开始就栽在这里，直接下了"离线不可复算"的错结论。
+- DEX 手工解析三连坑：`class_def_item` 的 `class_data_off` 是**第 7 个字段**（偏移 24）；`encoded_method` 的 `method_idx_diff` 是**差分**要累加；`class_data` 四个 uleb 之后要先跳过 `static_fields + instance_fields`（每项两个 uleb）。任一处错，反出来的都是别人的方法。
+- 指令宽度表：`const-wide/32` 是 **3** 个 16 位单元、`const-wide` 是 5 个。一律当 1 个会让整段错位——我一开始把 `0x3b9aca00` 读成了 `-13824`，完全看不出阈值是十亿。
+- `35c` 的寄存器排布：`unit2` 里是 `F|E|D|C`（C 取低字节低四位），按 `C,D,E,F,G` 读才对；读错会把 `c(long)` 看成"三个单寄存器参数"。
+- 用无符号乘、或漏掉 `(y + 0x3ADE68B1) & 0xFFFFFFFF`，`c(1e9)` 会算成 `7842366327678588820`（正确是 `4168374164`），差一个数量级，后面全错。
+- `log` / `exp` 那一串不是加密：`exp(k·log(x)) = x^k`，只是把一次乘法拆成可逆变换。真正有信息量的是常量与截断点。
+
+### reverse 第2题 · 43802.mrp —— 藏在 game.ext 里的 gzip + Base64
+
+**Flag**：`flag{2e7340d301db4794953f598c789f74dd}`
+
+#### 一句话公式
+
+```text
+game = gunzip( mrp[0x1F06D : 0x1F06D + 0xBB81] )
+flag = base64decode( game[0xA9CC : 到下一个 0x00 ] )
+```
+
+全程静态提取，不需要 MRP 模拟器。
+
+#### 1 判格式与目录表
+
+附件 `43802.mrp`（205,275 B）。`zipfile` 打不开、不是 PE/ELF/DEX，头 16 字节已经把身份说清楚了：
+
+```text
+0000  MRPG                      魔数
+0004  06 04 00 00  -> 0x406     版本
+0008  db 21 03 00  -> 0x321DB   正好等于文件大小 205,275
+000c  f0 00 00 00  -> 0xF0      目录表起始偏移
+0010  "optggs.mrp"              入口包名（NUL 结尾）
+```
+
+这是**杭州斯凯（Starnest）的 MRP 手机游戏包**，跑在功能机 MRP 虚拟机上。目录项布局是 `uint32 名字长度` + `名字（含 NUL）` + `uint32 偏移` + `uint32 大小` + `uint32 保留`，偏移/大小相对整包起点，共 30 项：
 
 ```python
 p = 0xF0
@@ -857,44 +951,62 @@ while p < 0x400:
     off, size, res = struct.unpack_from("<III", d, p); p += 12
 ```
 
-解出来 30 项，关键是这几组：
+其中关键项：
 
 | 文件 | 偏移 | 大小 | 说明 |
 |---|---|---|---|
-| `start.mr` | 0x41F | 1,135 | 主 VM 字节码（低分辨率） |
-| `start.mr` | 0x991 | 1,392 | 主 VM 字节码（高分辨率，同名两份） |
-| `mrc_loader.ext` | 0x8A5 | 219 | MRP 运行时装载器 |
-| `game.ext` | 0x1F06D | 48,001 | **游戏逻辑扩展，体积最大** |
-| `cfunction.ext` | 0x2E134 | 16,551 | C 函数扩展（可能含原生代码） |
-| `verdload.ext` | 0x2AC03 | 13,595 | 版本/资源装载 |
-| `advbar.ext` | 0x136F1 | 41,037 | 广告条模块 |
+| `start.mr` | 0x41F | 1,135 | VM 字节码（低分辨率） |
+| `start.mr` | 0x991 | 1,392 | VM 字节码（高分辨率，同名两份） |
+| `mrc_loader.ext` | 0x8A5 | 219 | 运行时装载器 |
+| **`game.ext`** | **0x1F06D** | **48,001 = 0xBB81** | **flag 就在这里** |
+| `cfunction.ext` | 0x2E134 | 16,551 | C 函数扩展 |
+| `verdload.ext` | 0x2AC03 | 13,595 | 资源/版本装载 |
+| `advbar.ext` | 0x136F1 | 41,037 | 广告条 |
 | `skyfont.ext` | 0x1D752 | 4,416 | 字库 |
-| `sfc.bin` | 0x1E8A2 | 1,978 | 二进制数据 |
-| `*.bmp`/`*.mid` | … | … | 19 个位图 + 1 个 MIDI，纯资源 |
+| 其余 | … | … | 19 个 `.bmp` + 1 个 `.mid` |
 
-两份 `start.mr` 都是**纯字节码**：`[ -~]{5,}` 扫一遍只剩 4 段随机打印串（如 `1ODJ%E`、`|\x76\x4a|>`），没有任何可读字符串——这符合"VM 字节码，字符串常量都在数据段里加密/编码"的形态。
+#### 2 game.ext 其实是 gzip
 
-#### 常规入口为什么全废
+`game.ext` 的头两字节是 `1F 8B`——gzip。直接按 gzip 解（`zlib.decompress(..., wbits=31)`），48,001 字节解出 **70,940 字节**。
 
-- 没有可反编译的机器码段：`.text`/`.code` 不存在，`start.mr` 是自定义 VM 指令流，必须先拿到该 VM 的操作码表才能反汇编；
-- 没有签名、没有清单，`strings` 出来的都是资源名和 `optggs.mrp` 这类入口名；
-- 对整包、对头部、对两份 `start.mr`、以及对整包里扫出的 **10,260 条可打印串**逐一做 MD5 和 SHA-256，全部不命中已知 flag——说明那串**不是**文件里现成的明文，而是 VM 在运行时拼出来的（关数/分数/某个常量参与拼接）。
+这也解释了为什么"对整个包 `strings` 只看到资源名"：真正的数据是压缩流，明文搜索和哈希撞库都不可能命中。
 
-#### 下一步该怎么打（按性价比排序）
+#### 3 解压流里的 Base64
 
-1. **`cfunction.ext` 优先**：MRP 的 `.ext` 机制允许挂原生 ARM 代码，16.5 KB 的体量足够塞一个 md5 实现；用 `binwalk`/手工找 `ADD`/`MUL` 密集段或 ARM 函数序言（`push {r4,lr}` 之类）确认它是不是机器码。
-2. **`game.ext` 次之**：48 KB 是游戏主体，若 flag 参与"通关/得分"逻辑，拼串代码在这里的概率最高。需要先把 `start.mr` 用 `mrpoid` 的 VM 解释器按操作码 dump 成可读序列，再定位对 `game.ext` 的调用。
-3. **动态兜底**：在 MRP 模拟器里把游戏跑到出结果，边跑边抓字符串（`0x` 系统调用里读串的那几个入口下断）。
+解压出来的数据在偏移 `0xA9CC` 处开始是一段 Base64，开头是 `ZmxhZ3...`——`ZmxhZw==` 正是 `flag{` 的 Base64。读到下一个 `0x00` 截断，`base64.b64decode(..., validate=True)` 即为答案。
 
-从结果形态能反推实现的类型：本题 flag 是 **32 位十六进制**，即 MD5；这跟 MRP 游戏包里"把某个固定串做一次 md5 再打印"的实现方式吻合。这条是**推断**——我没有把 `start.mr` 完整反汇编出来验证，`cfunction.ext` 也只是按体量和机制推测，所以只记形态与优先级，不当作已证明的事实。
+#### 4 复现脚本与输出
 
-#### 两题共同复盘
+```python
+import base64
+import sys
+import zipfile
+import zlib
 
-- **格式判断优先于工具**：`.mrp` 先判成"国产功能机 VM 包"才知道该去找 VM 解释器；`.apk` 先看字符串表四条线索就把范围缩到两个类。
-- **DEX 手工解析的三个必修坑**：`class_data_off` 的位置、`method_idx_diff` 要累加、字段条目要先跳过。任何一个错了，反出来的都是别人的方法。
-- **宽度表是反汇编的地基**：`const-wide/32` 是 3 个单元、`const-wide` 是 5 个单元。错一次，后面全错，而且错得很像"代码本身就这么怪"。
-- **别用压缩包顺序给答案对号入座**：两题的摘要算法长度不同（32 位 vs 64 位），按算法长度对，比按文件名顺序对可靠。
-- **要承认不可复现的环节**：`b()` 依赖装机签名，离线算不出来就是算不出来，写清楚比硬凑一个"看起来对"的流程更有用。
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    mrp = archive.read("43802.mrp")
+
+offset = 0x1F06D
+size = 0xBB81
+game = zlib.decompress(mrp[offset:offset + size], wbits=31)
+encoded = game[0xA9CC:].split(b"\0", 1)[0]
+
+print(base64.b64decode(encoded, validate=True).decode("ascii"))
+```
+
+```text
+$ python solve.py 7f504ff83c7a48ce91f75edc00f4c1da.zip
+flag{2e7340d301db4794953f598c789f74dd}
+```
+
+顺手记一个自洽性校验：`0x1F06D + 0xBB81 = 0x2ABEE`，正好落在 `verdload.ext`（0x2AC03）之前，长度与目录表一致。
+
+#### 5 踩过的坑
+
+- 一上手把它当"国产功能机 VM 包，flag 只能在 VM 运行时拼出来"，于是去查 `mrpoid` 的操作码表、准备反汇编 `start.mr`——方向错。`.ext` 不是"原生代码扩展"，它可以是**压缩过的数据容器**。正确第一步是对每个 entry 做魔数嗅探（`1F 8B` / `PK` / `BZh` / `7z` / `BM`），而不是先判"这是字节码，只能动态跑"。
+- 对整包、头部、两份 `start.mr`、以及整包扫出的 10,260 条可打印串做 MD5/SHA-256 撞库，全部不命中——因为 flag 是 gzip 流里的 Base64，明文层面根本不存在这串字符。这个"全不命中"应当被读成"该换容器层了"的信号，而不是"flag 不在这里"。
+- `start.mr` 扫不出可读串是**正常**的（纯 VM 字节码），不要因此认为包被加密。
+- 目录里的偏移/大小是相对整包起点，不是相对某个基址；`game.ext` 的 48,001 同时出现在目录表和第 1 节里算出的 `0xBB81`，两者一致才敢往下解。
 
 ## 未解题目与线索
 
@@ -932,3 +1044,6 @@ DVWA v1.9 布尔盲注流量：886 组 `POST /store/cookie-input.php` 把 payloa
 
 这是本场唯一一个有强候选但没提交的题：严格按磁盘证据只能得到 19 字符原值，补 `}` 属于推测，而提交次数限制未知，宁可放过。
 
+使用Polystrata架构  qwen3.8-flash-next  512K上下文 
+
+![](SPC第四届网络攻防竞赛决赛/file-20261210144204791.png)
