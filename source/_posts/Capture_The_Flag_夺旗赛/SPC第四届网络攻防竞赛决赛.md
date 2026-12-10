@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10T14:20
-updated: 2026-12-10T15:46
+updated: 2026-12-10T15:52
 title: 上海公安学院第四届学生实战应用能力大赛网络攻防竞赛决赛 WriteUp
 permalink: /2026/12/10/Capture_The_Flag_夺旗赛/上海公安学院第四届网络攻防竞赛决赛/
 categories:
@@ -1081,6 +1081,5 @@ DVWA v1.9 布尔盲注流量：886 组 `POST /store/cookie-input.php` 把 payloa
 
 分段也核实过：合并后的 `att.pcapng` 只有 **1 个 SHB**（合并工具只写了一个 section），按 >120 s 间隔切成 3 段——段 A 是 1,772 个 DVWA 盲注请求、段 B 是 6 个静态资源、段 C 是 4 个冰蝎请求；全抓包的 host 只有 `123.56.176.94` 一个，路径只有那三类，不存在隐藏主机或隐藏路径。
 
-使用Polystrata架构  qwen3.8-flash-next  512K上下文 
 
-![](SPC第四届网络攻防竞赛决赛/file-20261210144204791.png)
+使用Polystrata架构  qwen3.8-flash-next  256K上下文 
