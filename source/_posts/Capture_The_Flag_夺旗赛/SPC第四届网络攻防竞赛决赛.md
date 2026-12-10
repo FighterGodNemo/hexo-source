@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10T14:20
-updated: 2026-12-10T14:42
+updated: 2026-12-10T14:51
 title: 上海公安学院第四届学生实战应用能力大赛网络攻防竞赛决赛 WriteUp
 permalink: /2026/12/10/Capture_The_Flag_夺旗赛/上海公安学院第四届网络攻防竞赛决赛/
 categories:
@@ -361,8 +361,6 @@ plain = b'flag{wh33l_p01s0n1ng_by_d3s1gn}'
 ```
 flag{wh33l_p01s0n1ng_by_d3s1gn}
 ```
-
-平台 UI：ai 页签 `0/2 → 2/2`，题目卡片 `Solved: 1 → 2`，解出者列表出现「顾琉嘉」。服务端复查 `is_solved: true`。提交时间 14:08（比赛计时 01:51）。
 
 #### 坑
 
